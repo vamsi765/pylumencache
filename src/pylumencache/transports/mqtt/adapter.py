@@ -4,12 +4,12 @@ from __future__ import annotations
 from functools import singledispatch
 from typing import Any
 
-from ...domain.commands import Command
-from ...domain.events import DeviceAnnounced, DeviceSeen, Event, FixtureChanged
+from ...domain.commands import Command, Hail, SetFixture
+from ...domain.events import DeviceAnnounced, DeviceSeen, Event, FixtureChanged, HailResponse
 from ...domain.targets import Fixture, Target, Zone
 from .wire import commands
 from .wire.codes import Code
-from .wire.models import ControllerHeartbeat, PdmHeartbeat, PowerPlaneHeartbeat, SwitchHeartbeat, ZoneEvent
+from .wire.models import ControllerHeartbeat, HailReply, PdmHeartbeat, PowerPlaneHeartbeat, SwitchHeartbeat, ZoneEvent
 from .wire.parser import CommandEcho, DeviceAnnouncementAt, Message
 
 
@@ -18,6 +18,8 @@ def to_events(message: Message) -> list[Event]:
     if isinstance(message, DeviceAnnouncementAt):
         d = message.device
         return [DeviceAnnounced(d.gid, message.path, d.name, d.hsn, d.cat, d.parent)]
+    if isinstance(message, HailReply):
+        return [HailResponse(message.g, message.hsn, message.cat, message.hwm)]
     if isinstance(message, (PowerPlaneHeartbeat, PdmHeartbeat, ControllerHeartbeat, SwitchHeartbeat)):
         return [DeviceSeen(message.g, getattr(message, "hsn", None))]
     if isinstance(message, ZoneEvent) and message.z is not None:
@@ -52,23 +54,25 @@ def _from_command(cmd: dict[str, Any]) -> list[Event]:
 
 def to_message(command: Command) -> dict[str, Any]:
     """The JSON object to publish on `cmd` for a domain command."""
+    if isinstance(command, Hail):
+        return commands.hail(gid=command.gid)
     return _control(command.target, command)
 
 
 @singledispatch
-def _control(target: Target, command: Command) -> dict[str, Any]:
+def _control(target: Target, command: SetFixture) -> dict[str, Any]:
     raise TypeError(f"no MQTT command for {type(target).__name__}")
 
 
 @_control.register
-def _(target: Zone, command: Command) -> dict[str, Any]:
+def _(target: Zone, command: SetFixture) -> dict[str, Any]:
     return commands.zone_control(
         zone_id=target.key, brightness=command.brightness,
         color_temperature=command.color_temperature, fade=command.fade)
 
 
 @_control.register
-def _(target: Fixture, command: Command) -> dict[str, Any]:
+def _(target: Fixture, command: SetFixture) -> dict[str, Any]:
     return commands.direct_control(
         gid=target.key, brightness=command.brightness,
         color_temperature=command.color_temperature, fade=command.fade)

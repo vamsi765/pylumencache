@@ -45,4 +45,14 @@ class FixtureChanged:
     source: Source = "unknown"
 
 
-Event = DeviceAnnounced | DeviceSeen | FixtureChanged
+@dataclass(frozen=True)
+class HailResponse:
+    """A device's response to a hail; it is not a commissioned inventory announcement."""
+
+    gid: int | None
+    hsn: str | None
+    category: int | None
+    model: str | None
+
+
+Event = DeviceAnnounced | DeviceSeen | FixtureChanged | HailResponse

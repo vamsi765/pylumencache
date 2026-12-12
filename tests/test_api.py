@@ -80,3 +80,40 @@ def test_mqtt_and_fallback_declare_raw_commands_and_a_bare_transport_does_not():
         assert isinstance(mqtt, RawCommandTransport)
         assert isinstance(FallbackTransport([mqtt]), RawCommandTransport)
     run(scenario)
+
+
+def test_discovery_collects_and_deduplicates_responses():
+    from pylumencache import Hail, HailResponse
+    from pylumencache.transport import BaseTransport
+
+    class TestTransport(BaseTransport):
+        async def start(self):
+            pass
+
+        async def stop(self):
+            pass
+
+        async def send(self, command):
+            assert command == Hail(0)
+            self._emit(HailResponse(0, "serial", 37, "model"))
+            self._emit(HailResponse(0, "serial", 37, "model"))
+            self._emit(HailResponse(1, "other", 37, "model"))
+
+    async def scenario():
+        transport = TestTransport()
+        cache = LumenCache(transport)
+        assert await cache.discover(timeout=0.001) == [HailResponse(0, "serial", 37, "model")]
+        with pytest.raises(ValueError):
+            await cache.discover(timeout=0)
+    run(scenario)
+
+
+def test_mqtt_hail_translation():
+    from pylumencache import Hail, HailResponse
+    from pylumencache.transports.mqtt.adapter import to_events, to_message
+    from pylumencache.transports.mqtt.wire.models import HailReply
+
+    assert to_message(Hail()) == {"e": 9, "g": 0}
+    assert to_events(HailReply(g=0, hsn="serial", cat=37, hwm="model")) == [
+        HailResponse(0, "serial", 37, "model")
+    ]

@@ -16,4 +16,11 @@ class SetFixture:
     fade: int | None = None   # ms
 
 
-Command = SetFixture
+@dataclass(frozen=True)
+class Hail:
+    """Request replies from devices at a GID (zero by default)."""
+
+    gid: int = 0
+
+
+Command = SetFixture | Hail

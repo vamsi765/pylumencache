@@ -83,6 +83,13 @@ A command or a state change names its target: `Zone(250)` for a zone, `Fixture(1
 
 Listeners are plain functions or coroutines. One that raises does not affect the others. `cache.model` holds the devices and the last known state of each zone and fixture. `cache.send_raw(...)` sends any MQTT command as a fallback. For the raw typed messages, use `cache.transport.add_message_listener(...)` with `wire.commands` builders. `tools/console.py` does that from the command line.
 
+`await cache.discover(gid=0, timeout=3)` sends a read-only hail and returns `HailResponse`
+objects (GID, serial `hsn`, category and model). GID 0 is used to look for devices without
+an assigned GID, but the meaning of observed replies is not fully confirmed. Replies are
+deduplicated by serial number, and an empty list does not prove there are no devices.
+Discovery does not commission devices or refresh the commissioned inventory. Transports
+that do not implement hail should raise `UnsupportedError`.
+
 ## Capturing the protocol
 
 The protocol is documented from real traffic, in `docs/protocol.md`, with the message definitions in `docs/asyncapi.yaml` (an AsyncAPI description; the code tables in the markdown are generated from it by `tools/gen_protocol.py`). `tools/console.py` records everything the system publishes (read-only by default) and can also send commands by hand. After a firmware or backend update, re-capture and refresh the spec and fixtures.

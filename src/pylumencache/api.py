@@ -11,10 +11,12 @@ to know which transport is underneath.
 """
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from .domain.commands import Command
+from .domain.commands import Command, Hail
+from .domain.events import Event, HailResponse
 from .domain.model import SystemModel
 from .transport import RawCommandTransport, Transport, UnsupportedError
 from .transports.fallback import DEFAULT_FAIL_AFTER, FallbackTransport
@@ -64,6 +66,34 @@ class LumenCache:
 
     async def send(self, command: Command) -> None:
         await self.transport.send(command)
+
+    async def discover(self, *, gid: int = 0, timeout: float = 3.0) -> list[HailResponse]:
+        """Hail a GID and collect replies for timeout seconds; no device is configured.
+
+        An empty result does not prove that no devices exist. Responses without serial
+        numbers are retained; responses with the same serial are deduplicated.
+        """
+        if timeout <= 0:
+            raise ValueError("timeout must be positive")
+        replies: list[HailResponse] = []
+        serials: set[str] = set()
+
+        def receive(event: Event) -> None:
+            if not isinstance(event, HailResponse) or event.gid != gid:
+                return
+            if event.hsn is not None:
+                if event.hsn in serials:
+                    return
+                serials.add(event.hsn)
+            replies.append(event)
+
+        remove = self.transport.add_listener(receive)
+        try:
+            await self.send(Hail(gid))
+            await asyncio.sleep(timeout)
+        finally:
+            remove()
+        return replies
 
     async def send_raw(self, message: dict[str, Any]) -> None:
         """Send a command in the transport's own format, as a fallback. Not every transport has one."""
