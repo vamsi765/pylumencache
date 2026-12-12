@@ -1,7 +1,7 @@
 """Wire messages to domain events, and domain commands to wire messages."""
 import pytest
 
-from pylumencache.domain.commands import SetFixture
+from pylumencache.domain.commands import AssignGid, SetFixture, ZoneMembership
 from pylumencache.domain.events import DeviceAnnounced, DeviceSeen, FixtureChanged
 from pylumencache.domain.targets import Fixture, Zone
 from pylumencache.transports.mqtt.adapter import to_events, to_message
@@ -59,3 +59,36 @@ def test_unknown_and_empty_messages_give_no_events():
 def test_set_light_becomes_a_zone_or_direct_control_command():
     assert to_message(SetFixture(Zone(250), 50, 4000, 800)) == {"e": 56, "z": 250, "bri": 50, "cct": 4000, "fade": 800}
     assert to_message(SetFixture(Fixture(14), 0)) == {"e": 57, "g": 14, "bri": 0}
+
+
+def test_commissioning_and_zone_membership_commands():
+    assert to_message(AssignGid("card", 60, True)) == {"e": 32, "gid": 60, "hsn": "card", "store": 1}
+    assert to_message(AssignGid("card", 60)) == {"e": 32, "gid": 60, "hsn": "card"}
+    assert to_message(ZoneMembership(14, "add", 250, True)) == {
+        "e": 49, "g": 14, "a": 5, "zid": 250, "store": 1
+    }
+    assert to_message(ZoneMembership(14, "remove", 250, True)) == {
+        "e": 49, "g": 14, "a": 6, "zid": 250, "store": 1
+    }
+    assert to_message(ZoneMembership(14, "list")) == {"e": 49, "g": 14, "a": 9}
+
+
+@pytest.mark.parametrize("create", [
+    lambda: AssignGid("", 10),
+    lambda: AssignGid("card", 0),
+    lambda: AssignGid("card", 65535),
+    lambda: AssignGid("card", 1.5),
+    lambda: AssignGid("card", True),
+    lambda: AssignGid("card", 1, 1),
+    lambda: ZoneMembership(0, "list"),
+    lambda: ZoneMembership(14, "add"),
+    lambda: ZoneMembership(14, "remove", 0),
+    lambda: ZoneMembership(14, "add", 250.5),
+    lambda: ZoneMembership(14, "add", True),
+    lambda: ZoneMembership(14, "list", 250),
+    lambda: ZoneMembership(14, "list", persist=True),
+    lambda: ZoneMembership(14, "invalid", 250),
+])
+def test_commissioning_and_membership_reject_invalid_commands(create):
+    with pytest.raises(ValueError):
+        create()

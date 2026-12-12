@@ -65,6 +65,14 @@ class Device:
 
 
 @dataclass(frozen=True)
+class PdmSocket:
+    """A cached PDM socket and cards announced beneath it, not proof of current occupancy."""
+
+    socket: Device
+    cards: tuple[Device, ...]
+
+
+@dataclass(frozen=True)
 class FixtureState:
     """The last known state of a zone or fixture. None means not known."""
 
@@ -95,6 +103,23 @@ class SystemModel:
 
     def children(self, gid: int) -> list[Device]:
         return [d for d in self.devices.values() if d.parent == gid]
+
+    def pdm_sockets(self, gid: int) -> list[PdmSocket]:
+        """Return cached sockets and cards under a PDM; removed devices may still be present."""
+        pdm = self.devices.get(gid)
+        if pdm is None or pdm.category != Category.PDM:
+            raise ValueError("GID is not a PDM in the cached inventory")
+        sockets = sorted(
+            (device for device in self.children(gid) if device.category == Category.SOCKET),
+            key=lambda device: device.gid,
+        )
+        return [
+            PdmSocket(socket, tuple(sorted(
+                (device for device in self.children(socket.gid) if device.category == Category.SOCKET_CARD),
+                key=lambda device: device.gid,
+            )))
+            for socket in sockets
+        ]
 
     def state(self, target: Target) -> FixtureState:
         """The last known state of a zone or fixture; all fields None if nothing is known."""

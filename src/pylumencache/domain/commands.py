@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 from .targets import Target
 
@@ -23,4 +24,40 @@ class Hail:
     gid: int = 0
 
 
-Command = SetFixture | Hail
+@dataclass(frozen=True)
+class AssignGid:
+    """Assign a device address by hardware serial; persistence is explicit."""
+
+    serial_number: str
+    gid: int
+    persist: bool = False
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.serial_number, str) or not self.serial_number.strip():
+            raise ValueError("a nonempty serial number is required")
+        if type(self.gid) is not int or not 1 <= self.gid <= 65534 or type(self.persist) is not bool:
+            raise ValueError("a serial number and a GID between 1 and 65534 are required")
+
+
+@dataclass(frozen=True)
+class ZoneMembership:
+    """Request a membership change, or request a device's zones (response not yet known)."""
+
+    gid: int
+    action: Literal["add", "remove", "list"]
+    zone_id: int | None = None
+    persist: bool = False
+
+    def __post_init__(self) -> None:
+        if type(self.gid) is not int or not 1 <= self.gid <= 65534 or type(self.persist) is not bool:
+            raise ValueError("device GID must be between 1 and 65534")
+        if self.action not in ("add", "remove", "list"):
+            raise ValueError("invalid zone membership action")
+        if self.action == "list":
+            if self.zone_id is not None or self.persist:
+                raise ValueError("listing takes no zone or persistence option")
+        elif type(self.zone_id) is not int or not 1 <= self.zone_id <= 65534:
+            raise ValueError("a zone ID between 1 and 65534 is required")
+
+
+Command = SetFixture | Hail | AssignGid | ZoneMembership

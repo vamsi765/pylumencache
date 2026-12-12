@@ -4,7 +4,7 @@ from __future__ import annotations
 from functools import singledispatch
 from typing import Any
 
-from ...domain.commands import Command, Hail, SetFixture
+from ...domain.commands import AssignGid, Command, Hail, SetFixture, ZoneMembership
 from ...domain.events import DeviceAnnounced, DeviceSeen, Event, FixtureChanged, HailResponse
 from ...domain.targets import Fixture, Target, Zone
 from .wire import commands
@@ -56,6 +56,13 @@ def to_message(command: Command) -> dict[str, Any]:
     """The JSON object to publish on `cmd` for a domain command."""
     if isinstance(command, Hail):
         return commands.hail(gid=command.gid)
+    if isinstance(command, AssignGid):
+        return commands.set_gid(gid=command.gid, hsn=command.serial_number, store=1 if command.persist else None)
+    if isinstance(command, ZoneMembership):
+        action = {"add": 5, "remove": 6, "list": 9}[command.action]
+        return commands.zone_management(
+            gid=command.gid, action=action, zone_id=command.zone_id, store=1 if command.persist else None
+        )
     return _control(command.target, command)
 
 

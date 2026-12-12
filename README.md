@@ -90,6 +90,28 @@ deduplicated by serial number, and an empty list does not prove there are no dev
 Discovery does not commission devices or refresh the commissioned inventory. Transports
 that do not implement hail should raise `UnsupportedError`.
 
+### Socket inventory and commissioning
+
+`cache.model.pdm_sockets(pdm_gid)` returns cached `PdmSocket` objects, each containing a
+`socket` device and its `cards`. This is the remembered announcement hierarchy, **not a
+live occupancy query**: removed cards may remain and new cards may be missing.
+
+```python
+from pylumencache import AssignGid, ZoneMembership
+
+# Examples only: first verify the physical card and that both IDs are correct.
+await cache.send(AssignGid(serial_number="<card serial>", gid=60, persist=True))
+await cache.send(ZoneMembership(gid=60, action="add", zone_id=250, persist=True))
+await cache.send(ZoneMembership(gid=60, action="remove", zone_id=250, persist=True))
+await cache.send(ZoneMembership(gid=60, action="list"))
+```
+
+Assignment and zone changes affect device configuration. Persistence defaults to false;
+verify the GID is unused independently, since cached inventory cannot prove this. Successful
+`send` only means the command was sent, not that the device accepted it. The `list` command
+is a request only: no interpretable reply has been observed, so the library does not return
+or infer membership. These commands need verification on real hardware.
+
 ## Capturing the protocol
 
 The protocol is documented from real traffic, in `docs/protocol.md`, with the message definitions in `docs/asyncapi.yaml` (an AsyncAPI description; the code tables in the markdown are generated from it by `tools/gen_protocol.py`). `tools/console.py` records everything the system publishes (read-only by default) and can also send commands by hand. After a firmware or backend update, re-capture and refresh the spec and fixtures.

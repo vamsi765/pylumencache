@@ -41,6 +41,35 @@ def test_inventory_is_built_from_announcements(model):
     assert [d.gid for d in model.children(2)] == [3, 4, 5, 6, 7, 8, 9, 10]
 
 
+def test_pdm_sockets_reports_cached_hierarchy(model):
+    sockets = model.pdm_sockets(2)
+    assert [item.socket.gid for item in sockets] == list(range(3, 11))
+    assert [card.gid for card in sockets[1].cards] == [14]
+    assert [card.gid for card in sockets[3].cards] == [15]
+    assert sockets[0].cards == ()
+    with pytest.raises(ValueError):
+        model.pdm_sockets(14)
+    with pytest.raises(ValueError):
+        model.pdm_sockets(999)
+
+
+def test_pdm_sockets_filters_categories_and_preserves_multiple_cached_cards():
+    model = SystemModel()
+    for event in (
+        DeviceAnnounced(2, "pdm", category=Category.PDM),
+        DeviceAnnounced(4, "socket", category=Category.SOCKET, parent=2),
+        DeviceAnnounced(5, "unrelated", category=Category.WALL_SWITCH, parent=2),
+        DeviceAnnounced(15, "old", category=Category.SOCKET_CARD, parent=4),
+        DeviceAnnounced(14, "new", category=Category.SOCKET_CARD, parent=4),
+        DeviceAnnounced(16, "not-a-card", category=Category.WALL_SWITCH, parent=4),
+        DeviceAnnounced(17, "orphan", category=Category.SOCKET_CARD, parent=99),
+    ):
+        model.apply(event)
+    sockets = model.pdm_sockets(2)
+    assert [socket.socket.gid for socket in sockets] == [4]
+    assert [card.gid for card in sockets[0].cards] == [14, 15]
+
+
 def test_unknown_category_is_kept_as_a_number():
     assert Device(gid=1, path="x:1", category=99).kind == 99
 

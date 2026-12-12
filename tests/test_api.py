@@ -5,7 +5,17 @@ from pathlib import Path
 
 import pytest
 
-from pylumencache import Fixture, LumenCache, NotConnectedError, SetFixture, SystemModel, UnsupportedError, Zone
+from pylumencache import (
+    AssignGid,
+    Fixture,
+    LumenCache,
+    NotConnectedError,
+    SetFixture,
+    SystemModel,
+    UnsupportedError,
+    Zone,
+    ZoneMembership,
+)
 from pylumencache.transports.mqtt import MqttTransport
 from pylumencache.transports.mqtt.fake import FakeController
 
@@ -54,6 +64,31 @@ def test_sending_when_not_connected_is_refused():
     async def scenario():
         with pytest.raises(NotConnectedError):
             await fake_cache().send(SetFixture(Zone(1), brightness=0))
+    run(scenario)
+
+
+def test_commissioning_and_membership_through_public_api():
+    async def scenario():
+        controller = FakeController(RECORDS, "p")
+        connection = controller.factory()
+        cache = LumenCache(MqttTransport("fake", "p", client_factory=lambda: connection))
+        with pytest.raises(NotConnectedError):
+            await cache.send(AssignGid("card", 60, True))
+        await cache.start()
+        try:
+            await cache.wait_connected(1)
+            await cache.send(AssignGid("card", 60, True))
+            await cache.send(ZoneMembership(60, "add", 250, True))
+            await cache.send(ZoneMembership(60, "remove", 250))
+            await cache.send(ZoneMembership(60, "list"))
+            assert [(topic, json.loads(payload)) for topic, payload in connection.published] == [
+                ("p/cmd", {"e": 32, "gid": 60, "hsn": "card", "store": 1}),
+                ("p/cmd", {"e": 49, "g": 60, "a": 5, "zid": 250, "store": 1}),
+                ("p/cmd", {"e": 49, "g": 60, "a": 6, "zid": 250}),
+                ("p/cmd", {"e": 49, "g": 60, "a": 9}),
+            ]
+        finally:
+            await cache.stop()
     run(scenario)
 
 
