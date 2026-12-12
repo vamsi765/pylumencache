@@ -74,4 +74,35 @@ class ZoneMembership:
             raise ValueError("a zone ID between 1 and 65534 is required")
 
 
-Command = SetFixture | Hail | AssignGid | ZoneMembership | DeviceQuery
+@dataclass(frozen=True)
+class SetCardMode:
+    """Set a socket card mode; mode meanings and persistence are not yet known."""
+
+    gid: int
+    mode: int
+
+    def __post_init__(self) -> None:
+        if type(self.gid) is not int or not 1 <= self.gid <= 65534:
+            raise ValueError("device GID must be an integer between 1 and 65534")
+        if type(self.mode) is not int or self.mode < 0:
+            raise ValueError("mode must be a nonnegative integer")
+
+
+@dataclass(frozen=True)
+class SetDriveCurrent:
+    """Set drive current in mA. The caller must verify safe limits for the hardware."""
+
+    gid: int
+    milliamps: int
+    persist: bool = False
+
+    def __post_init__(self) -> None:
+        if type(self.gid) is not int or not 1 <= self.gid <= 65534:
+            raise ValueError("device GID must be an integer between 1 and 65534")
+        if type(self.milliamps) is not int or self.milliamps <= 0:
+            raise ValueError("drive current must be a positive integer in milliamps")
+        if type(self.persist) is not bool:
+            raise ValueError("persist must be a boolean")
+
+
+Command = SetFixture | Hail | AssignGid | ZoneMembership | DeviceQuery | SetCardMode | SetDriveCurrent

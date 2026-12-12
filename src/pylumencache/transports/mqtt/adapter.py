@@ -4,7 +4,16 @@ from __future__ import annotations
 from functools import singledispatch
 from typing import Any
 
-from ...domain.commands import AssignGid, Command, DeviceQuery, Hail, SetFixture, ZoneMembership
+from ...domain.commands import (
+    AssignGid,
+    Command,
+    DeviceQuery,
+    Hail,
+    SetCardMode,
+    SetDriveCurrent,
+    SetFixture,
+    ZoneMembership,
+)
 from ...domain.events import DeviceAnnounced, DeviceSeen, Event, FixtureChanged, HailResponse
 from ...domain.targets import Fixture, Target, Zone
 from .wire import commands
@@ -66,6 +75,12 @@ def to_message(command: Command) -> dict[str, Any]:
         return builder(gid=command.gid)
     if isinstance(command, AssignGid):
         return commands.set_gid(gid=command.gid, hsn=command.serial_number, store=1 if command.persist else None)
+    if isinstance(command, SetCardMode):
+        return commands.card_mode(gid=command.gid, card_mode=command.mode)
+    if isinstance(command, SetDriveCurrent):
+        return commands.current_and_defaults(
+            gid=command.gid, drive_current=command.milliamps, store=1 if command.persist else None
+        )
     if isinstance(command, ZoneMembership):
         action = {"add": 5, "remove": 6, "list": 9}[command.action]
         return commands.zone_management(

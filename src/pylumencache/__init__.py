@@ -1,7 +1,16 @@
 """Unofficial Python client for LumenCache ReNetA lighting."""
 from .api import LumenCache
 from .domain.classify import fixture_for, fixture_type, register_model
-from .domain.commands import AssignGid, Command, DeviceQuery, Hail, SetFixture, ZoneMembership
+from .domain.commands import (
+    AssignGid,
+    Command,
+    DeviceQuery,
+    Hail,
+    SetCardMode,
+    SetDriveCurrent,
+    SetFixture,
+    ZoneMembership,
+)
 from .domain.events import Event, HailResponse
 from .domain.model import Category, Change, Device, FixtureState, PdmSocket, SystemModel
 from .domain.targets import Fixture, Light, Target, TunableLight, Zone
@@ -13,6 +22,7 @@ __all__ = [
     "AssignGid", "Category", "Change", "Command", "Device", "DeviceQuery", "Event", "Fixture", "FixtureState", "Hail",
     "HailResponse",
     "Light", "LumenCache",
-    "NotConnectedError", "PdmSocket", "RawCommandTransport", "SetFixture", "SystemModel", "Target", "Transport",
+    "NotConnectedError", "PdmSocket", "RawCommandTransport", "SetCardMode", "SetDriveCurrent", "SetFixture",
+    "SystemModel", "Target", "Transport",
     "TunableLight", "UnsupportedError", "Zone", "ZoneMembership", "fixture_for", "fixture_type", "register_model",
 ]

@@ -121,6 +121,15 @@ verify the GID is unused independently, since cached inventory cannot prove this
 is a request only: no interpretable reply has been observed, so the library does not return
 or infer membership. These commands need verification on real hardware.
 
+### Socket card configuration
+
+`SetCardMode(gid, mode)` and `SetDriveCurrent(gid, milliamps, persist=False)` are typed
+commands sent with `await cache.send(...)`. **An incorrect drive current can damage hardware**:
+independently verify the card and fixture specifications before sending it. The library cannot
+check hardware-specific current limits. Card mode values and their effects are not established;
+mode persistence is unknown and no persistence option is exposed for that command. Sending
+either command does not confirm acceptance, and neither has been verified on real hardware.
+
 ## Capturing the protocol
 
 The protocol is documented from real traffic, in `docs/protocol.md`, with the message definitions in `docs/asyncapi.yaml` (an AsyncAPI description; the code tables in the markdown are generated from it by `tools/gen_protocol.py`). `tools/console.py` records everything the system publishes (read-only by default) and can also send commands by hand. After a firmware or backend update, re-capture and refresh the spec and fixtures.

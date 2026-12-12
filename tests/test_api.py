@@ -11,6 +11,8 @@ from pylumencache import (
     Fixture,
     LumenCache,
     NotConnectedError,
+    SetCardMode,
+    SetDriveCurrent,
     SetFixture,
     SystemModel,
     UnsupportedError,
@@ -116,6 +118,26 @@ def test_device_queries_through_public_api_and_fake_transport():
                 {"e": 8, "g": 12}, {"e": 10, "g": 12}, {"e": 11, "g": 12}, {"e": 13, "g": 12},
             ]
             assert next(m for m in messages if isinstance(m, SwitchConfig)).g == 12
+        finally:
+            await cache.stop()
+    run(scenario)
+
+
+def test_card_configuration_through_public_api():
+    async def scenario():
+        controller = FakeController(RECORDS, "p").factory()
+        cache = LumenCache(MqttTransport("fake", "p", client_factory=lambda: controller))
+        with pytest.raises(NotConnectedError):
+            await cache.send(SetCardMode(14, 3))
+        await cache.start()
+        try:
+            await cache.wait_connected(1)
+            await cache.send(SetCardMode(14, 3))
+            await cache.send(SetDriveCurrent(14, 700, True))
+            assert [json.loads(payload) for _, payload in controller.published] == [
+                {"e": 18, "g": 14, "cm": 3},
+                {"e": 36, "g": 14, "ma": 700, "store": 1},
+            ]
         finally:
             await cache.stop()
     run(scenario)

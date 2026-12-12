@@ -1,7 +1,14 @@
 """Wire messages to domain events, and domain commands to wire messages."""
 import pytest
 
-from pylumencache.domain.commands import AssignGid, DeviceQuery, SetFixture, ZoneMembership
+from pylumencache.domain.commands import (
+    AssignGid,
+    DeviceQuery,
+    SetCardMode,
+    SetDriveCurrent,
+    SetFixture,
+    ZoneMembership,
+)
 from pylumencache.domain.events import DeviceAnnounced, DeviceSeen, FixtureChanged
 from pylumencache.domain.targets import Fixture, Zone
 from pylumencache.transports.mqtt.adapter import to_events, to_message
@@ -87,6 +94,32 @@ def test_device_query_translation(query, code, gid):
 def test_device_query_rejects_invalid_values(gid, query):
     with pytest.raises(ValueError):
         DeviceQuery(gid, query)
+
+
+def test_socket_card_configuration_commands():
+    assert to_message(SetCardMode(54, 3)) == {"e": 18, "g": 54, "cm": 3}
+    assert to_message(SetDriveCurrent(54, 700)) == {"e": 36, "g": 54, "ma": 700}
+    assert to_message(SetDriveCurrent(54, 700, True)) == {"e": 36, "g": 54, "ma": 700, "store": 1}
+
+
+@pytest.mark.parametrize("create", [
+    lambda: SetCardMode(0, 3),
+    lambda: SetCardMode(65535, 3),
+    lambda: SetCardMode(True, 3),
+    lambda: SetCardMode(54, -1),
+    lambda: SetCardMode(54, True),
+    lambda: SetCardMode(54, 1.5),
+    lambda: SetDriveCurrent(0, 700),
+    lambda: SetDriveCurrent(65535, 700),
+    lambda: SetDriveCurrent(54, 0),
+    lambda: SetDriveCurrent(54, -1),
+    lambda: SetDriveCurrent(54, True),
+    lambda: SetDriveCurrent(54, 1.5),
+    lambda: SetDriveCurrent(54, 700, 1),
+])
+def test_socket_card_configuration_rejects_invalid_values(create):
+    with pytest.raises(ValueError):
+        create()
 
 
 @pytest.mark.parametrize("create", [
