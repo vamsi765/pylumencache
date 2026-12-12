@@ -7,6 +7,7 @@ import pytest
 
 from pylumencache import (
     AssignGid,
+    DeviceQuery,
     Fixture,
     LumenCache,
     NotConnectedError,
@@ -87,6 +88,34 @@ def test_commissioning_and_membership_through_public_api():
                 ("p/cmd", {"e": 49, "g": 60, "a": 6, "zid": 250}),
                 ("p/cmd", {"e": 49, "g": 60, "a": 9}),
             ]
+        finally:
+            await cache.stop()
+    run(scenario)
+
+
+def test_device_queries_through_public_api_and_fake_transport():
+    from pylumencache.transports.mqtt.wire.parser import SwitchConfig
+
+    async def scenario():
+        controller = FakeController(RECORDS, "p")
+        connection = controller.factory()
+        transport = MqttTransport("fake", "p", client_factory=lambda: connection)
+        messages = []
+        transport.add_message_listener(messages.append)
+        cache = LumenCache(transport)
+        with pytest.raises(NotConnectedError):
+            await cache.send(DeviceQuery(12, "config"))
+        await cache.start()
+        try:
+            await cache.wait_connected(1)
+            for query in ("ping", "config", "heartbeat", "status"):
+                await cache.send(DeviceQuery(12, query))
+            while not any(isinstance(message, SwitchConfig) for message in messages):
+                await asyncio.sleep(0.005)
+            assert [json.loads(payload) for _, payload in connection.published] == [
+                {"e": 8, "g": 12}, {"e": 10, "g": 12}, {"e": 11, "g": 12}, {"e": 13, "g": 12},
+            ]
+            assert next(m for m in messages if isinstance(m, SwitchConfig)).g == 12
         finally:
             await cache.stop()
     run(scenario)

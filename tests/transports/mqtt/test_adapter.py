@@ -1,7 +1,7 @@
 """Wire messages to domain events, and domain commands to wire messages."""
 import pytest
 
-from pylumencache.domain.commands import AssignGid, SetFixture, ZoneMembership
+from pylumencache.domain.commands import AssignGid, DeviceQuery, SetFixture, ZoneMembership
 from pylumencache.domain.events import DeviceAnnounced, DeviceSeen, FixtureChanged
 from pylumencache.domain.targets import Fixture, Zone
 from pylumencache.transports.mqtt.adapter import to_events, to_message
@@ -71,6 +71,22 @@ def test_commissioning_and_zone_membership_commands():
         "e": 49, "g": 14, "a": 6, "zid": 250, "store": 1
     }
     assert to_message(ZoneMembership(14, "list")) == {"e": 49, "g": 14, "a": 9}
+
+
+@pytest.mark.parametrize(("query", "code"), [
+    ("ping", 8), ("config", 10), ("heartbeat", 11), ("status", 13),
+])
+@pytest.mark.parametrize("gid", [0, 14, 65535])
+def test_device_query_translation(query, code, gid):
+    assert to_message(DeviceQuery(gid, query)) == {"e": code, "g": gid}
+
+
+@pytest.mark.parametrize(("gid", "query"), [
+    (-1, "ping"), (65536, "config"), (True, "status"), (1.5, "heartbeat"), (14, "unknown"),
+])
+def test_device_query_rejects_invalid_values(gid, query):
+    with pytest.raises(ValueError):
+        DeviceQuery(gid, query)
 
 
 @pytest.mark.parametrize("create", [

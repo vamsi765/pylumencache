@@ -25,6 +25,20 @@ class Hail:
 
 
 @dataclass(frozen=True)
+class DeviceQuery:
+    """Request a ping, configuration, heartbeat, or status; no response is guaranteed."""
+
+    gid: int
+    query: Literal["ping", "config", "heartbeat", "status"]
+
+    def __post_init__(self) -> None:
+        if type(self.gid) is not int or not 0 <= self.gid <= 65535:
+            raise ValueError("GID must be an integer between 0 and 65535")
+        if self.query not in ("ping", "config", "heartbeat", "status"):
+            raise ValueError("invalid device query")
+
+
+@dataclass(frozen=True)
 class AssignGid:
     """Assign a device address by hardware serial; persistence is explicit."""
 
@@ -60,4 +74,4 @@ class ZoneMembership:
             raise ValueError("a zone ID between 1 and 65534 is required")
 
 
-Command = SetFixture | Hail | AssignGid | ZoneMembership
+Command = SetFixture | Hail | AssignGid | ZoneMembership | DeviceQuery

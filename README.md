@@ -90,6 +90,15 @@ deduplicated by serial number, and an empty list does not prove there are no dev
 Discovery does not commission devices or refresh the commissioned inventory. Transports
 that do not implement hail should raise `UnsupportedError`.
 
+### Device queries
+
+`await cache.send(DeviceQuery(gid=14, query="ping"))` sends a read-only request; import
+`DeviceQuery` from `pylumencache`. The other query values are `"config"`, `"heartbeat"`
+and `"status"`. Sending a request does not wait for or guarantee a reply. Existing domain
+listeners report recognized heartbeat sightings; raw MQTT message listeners can observe
+other replies, including the switch configuration reply. In captures, ping, heartbeat and
+status requests produced no observed device reply, and config replied only for a wall switch.
+
 ### Socket inventory and commissioning
 
 `cache.model.pdm_sockets(pdm_gid)` returns cached `PdmSocket` objects, each containing a
